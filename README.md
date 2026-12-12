@@ -74,7 +74,7 @@ python scripts/run_live.py
 - `KIWOOM_MODE=demo`가 기본값입니다. `real`로 바꾸면 대화형 터미널에서는
   `YES` 입력을, 비대화형(systemd 등)에서는 `CONFIRM_REAL=YES` 환경변수를
   요구합니다.
-- 일일 누적 손실이 `daily_loss_limit_pct`를 넘으면 당일 자동매매가 자동
+- 일일 누적 실현손실이 당일 시작 계좌 평가금액 대비 `daily_loss_limit_pct`를 넘으면 당일 자동매매가 자동
   중지됩니다.
 - 텔레그램에서 `/일시정지`로 즉시 멈추고 `/수동전환`으로 신호만 받아볼 수
   있습니다.
