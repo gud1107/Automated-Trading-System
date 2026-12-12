@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,7 @@ class ScheduleConfig:
     poll_interval_sec: int
     market_open: str
     market_close: str
+    holidays: list[str] = field(default_factory=list)  # "YYYY-MM-DD" 휴장일
 
 
 @dataclass
@@ -69,7 +70,9 @@ def load_settings(settings_path: Path | None = None) -> Settings:
     watchlist = [WatchlistItem(**item) for item in raw["watchlist"]]
     strategy = StrategyConfig(**raw["strategy"])
     risk = RiskConfig(**raw["risk"])
-    schedule = ScheduleConfig(**raw["schedule"])
+    schedule_raw = dict(raw["schedule"])
+    schedule_raw["holidays"] = [str(d) for d in (schedule_raw.get("holidays") or [])]
+    schedule = ScheduleConfig(**schedule_raw)
 
     return Settings(
         kiwoom_mode=os.getenv("KIWOOM_MODE", "demo"),

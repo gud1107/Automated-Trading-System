@@ -24,21 +24,47 @@ class Position:
 class RiskManager:
     def __init__(self, cfg: RiskConfig):
         self.cfg = cfg
-        self._daily_realized_pnl_pct = 0.0
         self._trading_day = date.today()
         self._halted = False
+        self._day_start_equity: float | None = None
+        self._daily_realized_pnl = 0.0
 
-    def new_day_if_needed(self) -> None:
+    def new_day_if_needed(self) -> bool:
+        """날짜가 바뀌었으면 일일 상태를 초기화하고 True를 반환."""
         today = date.today()
-        if today != self._trading_day:
-            self._trading_day = today
-            self._daily_realized_pnl_pct = 0.0
-            self._halted = False
+        if today == self._trading_day:
+            return False
+        self._trading_day = today
+        self._daily_realized_pnl = 0.0
+        self._day_start_equity = None
+        self._halted = False
+        return True
 
-    def record_realized_pnl_pct(self, pnl_pct: float) -> None:
-        """포지션 청산 시 손익률(%)을 누적하고, 일일 손실 한도 초과 시 당일 매매를 중지."""
-        self._daily_realized_pnl_pct += pnl_pct
-        if self._daily_realized_pnl_pct <= self.cfg.daily_loss_limit_pct:
+    # ---------------- 일일 손실 한도 (계좌 금액 기준) ----------------
+    @property
+    def day_start_equity(self) -> float | None:
+        return self._day_start_equity
+
+    def set_day_start_equity(self, equity: float) -> None:
+        """당일 첫 점검 시점의 계좌 평가금액(예수금 + 보유 평가액)을 기준값으로 기록."""
+        if equity > 0:
+            self._day_start_equity = float(equity)
+
+    @property
+    def daily_pnl_pct(self) -> float:
+        """당일 누적 실현손익을 당일 시작 평가금액 대비 %로 환산."""
+        if not self._day_start_equity:
+            return 0.0
+        return self._daily_realized_pnl / self._day_start_equity * 100
+
+    def record_realized_pnl(self, amount: float) -> None:
+        """청산 시 실현손익(원)을 누적하고, 계좌 대비 손실이 한도를 넘으면 당일 매매를 중지.
+
+        이전 버전은 종목별 손익률(%)을 단순 합산해서, 비중이 다른 종목들의 손익이
+        계좌 전체에 미치는 영향을 왜곡했다. 이제는 금액으로 누적해 계좌 기준으로 판단한다.
+        """
+        self._daily_realized_pnl += amount
+        if self._day_start_equity and self.daily_pnl_pct <= self.cfg.daily_loss_limit_pct:
             self._halted = True
 
     @property

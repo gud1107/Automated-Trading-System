@@ -45,12 +45,24 @@ def test_take_profit_triggers_above_threshold():
 
 def test_daily_loss_limit_halts_trading():
     rm = RiskManager(_cfg(daily_loss_limit_pct=-5.0, max_positions=3))
+    rm.set_day_start_equity(10_000_000)
     assert rm.can_open_new_position(open_positions=0) is True
-    rm.record_realized_pnl_pct(-3.0)
+    rm.record_realized_pnl(-300_000)   # -3%
     assert rm.halted is False
-    rm.record_realized_pnl_pct(-2.5)
+    rm.record_realized_pnl(-250_000)   # 누적 -5.5%
     assert rm.halted is True
     assert rm.can_open_new_position(open_positions=0) is False
+
+
+def test_daily_loss_limit_is_account_weighted():
+    """종목 손익률이 커도 계좌 대비 손실이 작으면 중지하지 않는다."""
+    rm = RiskManager(_cfg(daily_loss_limit_pct=-5.0))
+    rm.set_day_start_equity(10_000_000)
+    # 100만원어치 종목에서 -10% (= -10만원), 두 번 -> 계좌 대비 -2%
+    rm.record_realized_pnl(-100_000)
+    rm.record_realized_pnl(-100_000)
+    assert rm.daily_pnl_pct == -2.0
+    assert rm.halted is False
 
 
 def test_max_positions_blocks_new_entry():
